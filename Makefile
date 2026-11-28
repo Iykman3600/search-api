@@ -1,7 +1,23 @@
-.PHONY: install format lint typecheck check
+.PHONY: install add upgrade lock format lint typecheck test check up down
 
 install:
 	uv sync
+
+# make add pkg=redis
+add:
+	uv add $(pkg)
+	$(MAKE) lock
+
+# make upgrade pkg=fastapi | make upgrade pkg="fastapi sqlalchemy" | make upgrade (all)
+upgrade:
+	uv lock $(if $(pkg),$(addprefix --upgrade-package ,$(pkg)),--upgrade)
+	uv sync
+	$(MAKE) lock
+
+# Rebuild uv.lock from pyproject.toml, then write requirements.txt from it
+lock:
+	uv lock
+	uv export --frozen --no-dev --no-hashes --no-annotate --no-emit-project -o requirements.txt
 
 format:
 	uv run ruff format .
@@ -14,6 +30,9 @@ lint:
 typecheck:
 	uv run mypy app tests
 
+test:
+	uv run pytest tests/unit tests/integration
+
 # A separate, fresh stack on other ports, removed afterwards (dev data is untouched)
 SYSTEM = API_PORT=8001 DB_PORT=5433 docker compose -p search-api-system
 
@@ -22,4 +41,10 @@ test-system:
 	SYSTEM_TEST_URL=http://localhost:8001 uv run pytest tests/system; status=$$?; \
 	$(SYSTEM) down -v; exit $$status
 
-check: lint typecheck
+check: lint typecheck test
+
+up:
+	docker compose up --build -d
+
+down:
+	docker compose down

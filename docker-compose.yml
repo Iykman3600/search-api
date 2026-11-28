@@ -1,0 +1,32 @@
+name: search-api
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    # Local development only; in production credentials come from a secret manager.
+    environment:
+      POSTGRES_USER: search
+      POSTGRES_PASSWORD: search
+      POSTGRES_DB: search
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U search -d search"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  search-api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://search:search@db:5432/search
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

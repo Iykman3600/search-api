@@ -1,0 +1,26 @@
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from app.database import get_engine, init_db
+from app.observability import configure_logging, register_request_logging
+from app.routers import health
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+    init_db()
+    yield
+    get_engine().dispose()
+
+
+def create_app() -> FastAPI:
+    configure_logging()
+    app = FastAPI(title="Search API", version="0.1.0", lifespan=lifespan)
+    app.include_router(health.router)
+    register_request_logging(app)
+    return app
+
+
+app = create_app()
