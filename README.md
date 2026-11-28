@@ -2,6 +2,12 @@
 
 A FastAPI service for wealth advisors: create clients and their documents, then search both with `GET /search`. Clients match on name, email or description. Documents match on meaning (pgvector embeddings).
 
+## Live demo
+
+The [deployed Search API](http://3.9.174.93/) runs on AWS EC2. Open [Swagger UI](http://3.9.174.93/docs) to try `GET /search`, or use the [OpenAPI schema](http://3.9.174.93/openapi.json) to import the API into Postman.
+
+Try `Avery Demo` for a client match or `proof of address` for a document match. The public demo is read-only and uses synthetic records. Use the local setup below to create clients and documents.
+
 ## Start the service
 
 Requires Docker, running (on a Mac, open Docker Desktop first). Build and start Postgres and the API:
