@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
@@ -46,3 +46,22 @@ class DocumentRead(OutputModel):
     content: str
     summary: str = Field(description="First two sentences of the content, at most ~300 chars.")
     created_at: datetime
+
+
+class ClientResult(BaseModel):
+    type: Literal["client"] = "client"
+    score: float = Field(
+        description="1.0 if the name or email matches, 0.5 if only the description."
+    )
+    client: ClientRead
+
+
+class DocumentResult(BaseModel):
+    type: Literal["document"] = "document"
+    score: float = Field(
+        description="Cosine similarity to the query (0-1), at least MIN_SIMILARITY."
+    )
+    document: DocumentRead
+
+
+SearchResult = Annotated[ClientResult | DocumentResult, Field(discriminator="type")]

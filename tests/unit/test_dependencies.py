@@ -18,14 +18,16 @@ def test_services_reuse_the_shared_repository() -> None:
 
 
 def test_startup_builds_overrides_instead_of_real_providers() -> None:
-    real_clients, real_documents, fake_documents = Mock(), Mock(), Mock()
+    real_clients, real_documents, real_search, fake_documents = Mock(), Mock(), Mock(), Mock()
 
     with (
         patch("app.dependencies.get_client_service", real_clients),
         patch("app.dependencies.get_document_service", real_documents),
+        patch("app.dependencies.get_search_service", real_search),
     ):
         create_singletons({real_documents: fake_documents})
 
     fake_documents.assert_called_once()
     real_documents.assert_not_called()
     real_clients.assert_called_once()
+    real_search.assert_called_once()

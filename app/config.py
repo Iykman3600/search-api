@@ -4,9 +4,11 @@ from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
-    """Each field is read from the environment variable of the same name, e.g. DATABASE_URL."""
+    """Each field is read from the environment variable of the same name, e.g. MIN_SIMILARITY."""
 
     database_url: str
+    min_similarity: float = 0.5
+    max_results: int = 10
 
 
 @lru_cache
