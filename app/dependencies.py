@@ -7,7 +7,10 @@ from typing import Annotated, Any
 from fastapi import Depends
 
 from app.repositories.clients import ClientRepository
+from app.repositories.documents import DocumentRepository
 from app.services.clients import ClientService
+from app.services.documents import DocumentService
+from app.utils.embeddings import get_embedder
 
 
 @lru_cache
@@ -16,15 +19,26 @@ def get_client_repository() -> ClientRepository:
 
 
 @lru_cache
+def get_document_repository() -> DocumentRepository:
+    return DocumentRepository()
+
+
+@lru_cache
 def get_client_service() -> ClientService:
     return ClientService(get_client_repository())
 
 
+@lru_cache
+def get_document_service() -> DocumentService:
+    return DocumentService(get_client_repository(), get_document_repository(), get_embedder())
+
+
 def create_singletons(overrides: Mapping[Callable[..., Any], Callable[..., Any]]) -> None:
     """Build the services at startup, using test replacements where given."""
-    for provider in (get_client_service,):
+    for provider in (get_client_service, get_document_service):
         build_service = overrides.get(provider, provider)
         build_service()
 
 
 ClientServiceDep = Annotated[ClientService, Depends(get_client_service)]
+DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
