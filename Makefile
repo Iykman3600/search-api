@@ -1,7 +1,23 @@
-.PHONY: install format lint typecheck test check
+.PHONY: install add upgrade lock format lint typecheck test check up down
 
 install:
 	uv sync
+
+# make add pkg=redis
+add:
+	uv add $(pkg)
+	$(MAKE) lock
+
+# make upgrade pkg=fastapi | make upgrade pkg="fastapi sqlalchemy" | make upgrade (all)
+upgrade:
+	uv lock $(if $(pkg),$(addprefix --upgrade-package ,$(pkg)),--upgrade)
+	uv sync
+	$(MAKE) lock
+
+# Rebuild uv.lock from pyproject.toml, then write requirements.txt from it
+lock:
+	uv lock
+	uv export --frozen --no-dev --no-hashes --no-annotate --no-emit-project -o requirements.txt
 
 format:
 	uv run ruff format .
@@ -26,3 +42,9 @@ test-system:
 	$(SYSTEM) down -v; exit $$status
 
 check: lint typecheck test
+
+up:
+	docker compose up --build -d
+
+down:
+	docker compose down
