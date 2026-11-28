@@ -1,3 +1,159 @@
 # Search API
 
-A FastAPI service for wealth advisors: create clients and their documents, then search both with `GET /search`.
+A FastAPI service for wealth advisors: create clients and their documents, then search both with `GET /search`. Clients match on name, email or description. Documents match on meaning (pgvector embeddings).
+
+## Start the service
+
+Requires Docker, running (on a Mac, open Docker Desktop first). Build and start Postgres and the API:
+
+```bash
+make up
+```
+
+Tune search without code changes: the minimum document similarity (default 0.5) and the maximum results of each type (default 10):
+
+```bash
+MIN_SIMILARITY=0.45 MAX_RESULTS=20 make up
+```
+
+Load sample clients and documents (safe to re-run):
+
+```bash
+make seed
+```
+
+Stop everything:
+
+```bash
+make down
+```
+
+## Example searches
+
+With the sample data from `make seed`.
+
+A company name finds the client by email domain: `GET /search?q=NevisWealth`
+
+```json
+[
+  {
+    "type": "client",
+    "score": 1.0,
+    "client": {
+      "id": "4f4c6594-1745-46dd-a5dc-c2e526d1314a",
+      "first_name": "John",
+      "last_name": "Doe",
+      "email": "john.doe@neviswealth.com",
+      "description": "Senior executive planning for early retirement; prefers low-risk funds.",
+      "social_links": ["https://www.linkedin.com/in/johndoe"],
+      "created_at": "2026-11-27T19:32:59.666279Z"
+    }
+  }
+]
+```
+
+A phrase finds documents by meaning: `GET /search?q=address proof` returns the passport (0.61), water bill (0.54), rental agreement (0.53), utility bill (0.53) and bank statement (0.51). The utility bill result:
+
+```json
+{
+  "type": "document",
+  "score": 0.527,
+  "document": {
+    "id": "1c9f337d-4f16-491c-a256-c5ed6bf4a622",
+    "client_id": "4f4c6594-1745-46dd-a5dc-c2e526d1314a",
+    "title": "Utility bill",
+    "content": "Electricity bill from City Power for March 2024, issued to John Doe at 12 Lake Road, Zurich. Amount due: CHF 84.20, payable by 30 April.",
+    "summary": "Electricity bill from City Power for March 2024, issued to John Doe at 12 Lake Road, Zurich. Amount due: CHF 84.20, payable by 30 April.",
+    "created_at": "2026-11-27T19:32:59.698792Z"
+  }
+}
+```
+
+## API documentation
+
+[Swagger UI](http://localhost:8000/docs): see every endpoint and try requests (with the service running).
+
+[OpenAPI schema](http://localhost:8000/openapi.json): the raw JSON. In Postman, choose Import → Link and paste this URL to get a ready-made collection.
+
+## Design decisions
+
+Decisions the code doesn't explain on its own, with their trade-offs: [docs/adr/](docs/adr/).
+
+## Make a change
+
+Requires [uv](https://docs.astral.sh/uv/). Start a branch from the latest `main`:
+
+```bash
+git checkout main
+git pull
+git checkout -b my-change
+```
+
+Install dependencies:
+
+```bash
+make install
+```
+
+Start the database. Tests use a separate `search_test` database, created automatically on the first run:
+
+```bash
+docker compose up -d db
+```
+
+Format the code and auto-fix lint:
+
+```bash
+make format
+```
+
+Run the unit and integration tests (real Postgres, fake embedding model, about 2 seconds):
+
+```bash
+make test
+```
+
+Run the system tests: they start a fresh copy of the stack on ports 8001/5433, call it over real HTTP with the real model, then remove it:
+
+```bash
+make test-system
+```
+
+Run lint, strict type checking, and the unit and integration tests together before you push:
+
+```bash
+make check
+```
+
+Push the branch and open a pull request into `main`:
+
+```bash
+git push -u origin my-change
+```
+
+## Dependencies
+
+Add a dependency. This also updates `requirements.txt`, which the Docker image installs from:
+
+```bash
+make add pkg=redis
+```
+
+Upgrade one or more dependencies to their latest allowed versions:
+
+```bash
+make upgrade pkg=fastapi
+make upgrade pkg="fastapi sqlalchemy"
+```
+
+Upgrade all dependencies:
+
+```bash
+make upgrade
+```
+
+After editing `pyproject.toml` by hand, rebuild `uv.lock` and `requirements.txt`:
+
+```bash
+make lock
+```
