@@ -1,3 +1,5 @@
+import uuid
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -16,3 +18,6 @@ class ClientRepository:
             session.rollback()
             raise EmailAlreadyExistsError(client.email) from exc
         return client
+
+    def get(self, session: Session, client_id: uuid.UUID) -> Client | None:
+        return session.get(Client, client_id)

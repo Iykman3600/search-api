@@ -32,3 +32,17 @@ class ClientRead(OutputModel):
     description: str | None
     social_links: list[str]
     created_at: datetime
+
+
+class DocumentCreate(InputModel):
+    title: Annotated[NonBlank, Field(max_length=200)]
+    content: NonBlank
+
+
+class DocumentRead(OutputModel):
+    id: uuid.UUID
+    client_id: uuid.UUID
+    title: str
+    content: str
+    summary: str = Field(description="First two sentences of the content, at most ~300 chars.")
+    created_at: datetime

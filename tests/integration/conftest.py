@@ -7,8 +7,13 @@ from sqlalchemy import create_engine, make_url, text
 
 from app.config import get_settings
 from app.database import get_engine
+from app.dependencies import get_document_service
 from app.main import create_app
+from app.repositories.clients import ClientRepository
+from app.repositories.documents import DocumentRepository
+from app.services.documents import DocumentService
 from tests.factory_types import Json, JsonFactory
+from tests.fakes import FakeEmbedder
 
 
 @pytest.fixture(scope="session")
@@ -27,14 +32,19 @@ def test_database() -> None:
 
 @pytest.fixture(scope="session")
 def api(test_database: None) -> Iterator[TestClient]:
-    with TestClient(create_app()) as client:
+    clients, documents, embedder = ClientRepository(), DocumentRepository(), FakeEmbedder()
+    document_service = DocumentService(clients, documents, embedder)
+
+    app = create_app()
+    app.dependency_overrides[get_document_service] = lambda: document_service
+    with TestClient(app) as client:
         yield client
 
 
 @pytest.fixture(autouse=True)
 def clean_tables(api: TestClient) -> None:
     with get_engine().begin() as connection:
-        connection.execute(text("TRUNCATE clients CASCADE"))
+        connection.execute(text("TRUNCATE clients, documents CASCADE"))
 
 
 @pytest.fixture
@@ -53,9 +63,33 @@ def client_payload() -> JsonFactory:
 
 
 @pytest.fixture
+def document_payload() -> JsonFactory:
+    def build(**overrides: Any) -> Json:
+        payload: Json = {
+            "title": "Utility bill",
+            "content": "Electricity bill for March 2024. "
+            "Issued to John Doe at 12 Lake Road, Zurich.",
+        }
+        return payload | overrides
+
+    return build
+
+
+@pytest.fixture
 def create_client(api: TestClient, client_payload: JsonFactory) -> JsonFactory:
     def create(**overrides: Any) -> Json:
         response = api.post("/clients", json=client_payload(**overrides))
+        assert response.status_code == 201, response.text
+        body: Json = response.json()
+        return body
+
+    return create
+
+
+@pytest.fixture
+def create_document(api: TestClient, document_payload: JsonFactory) -> JsonFactory:
+    def create(client_id: str, **overrides: Any) -> Json:
+        response = api.post(f"/clients/{client_id}/documents", json=document_payload(**overrides))
         assert response.status_code == 201, response.text
         body: Json = response.json()
         return body
