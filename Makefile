@@ -1,4 +1,4 @@
-.PHONY: install add upgrade lock format lint typecheck test check up down seed
+.PHONY: install add upgrade lock format lint typecheck test test-system check up down seed
 
 install:
 	uv sync
