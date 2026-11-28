@@ -1,4 +1,4 @@
-.PHONY: install add upgrade lock format lint typecheck test check up down
+.PHONY: install add upgrade lock format lint typecheck test check up down seed
 
 install:
 	uv sync
@@ -28,7 +28,7 @@ lint:
 	uv run ruff format --check .
 
 typecheck:
-	uv run mypy app tests
+	uv run mypy app tests scripts
 
 test:
 	uv run pytest tests/unit tests/integration
@@ -48,3 +48,6 @@ up:
 
 down:
 	docker compose down
+
+seed:
+	docker compose exec search-api python -m scripts.seed
