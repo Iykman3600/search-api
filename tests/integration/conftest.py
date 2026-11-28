@@ -5,15 +5,19 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url, text
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.database import get_engine
-from app.dependencies import get_document_service
+from app.dependencies import get_document_service, get_search_service
 from app.main import create_app
 from app.repositories.clients import ClientRepository
 from app.repositories.documents import DocumentRepository
 from app.services.documents import DocumentService
+from app.services.search import SearchService
 from tests.factory_types import Json, JsonFactory
 from tests.fakes import FakeEmbedder
+
+# The fake embedder's similarity scale differs from the real model's calibrated cutoff.
+FAKE_MIN_SIMILARITY = 0.1
 
 
 @pytest.fixture(scope="session")
@@ -33,10 +37,13 @@ def test_database() -> None:
 @pytest.fixture(scope="session")
 def api(test_database: None) -> Iterator[TestClient]:
     clients, documents, embedder = ClientRepository(), DocumentRepository(), FakeEmbedder()
+    settings = Settings(min_similarity=FAKE_MIN_SIMILARITY)
     document_service = DocumentService(clients, documents, embedder)
+    search_service = SearchService(clients, documents, embedder, settings)
 
     app = create_app()
     app.dependency_overrides[get_document_service] = lambda: document_service
+    app.dependency_overrides[get_search_service] = lambda: search_service
     with TestClient(app) as client:
         yield client
 
