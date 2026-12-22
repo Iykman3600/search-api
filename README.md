@@ -75,6 +75,64 @@ A phrase finds documents by meaning: `GET /search?q=address proof` returns the p
 }
 ```
 
+## Ask a question
+
+`POST /answers` answers from the stored documents only, using a Llama model running on your machine, and cites the documents it used.
+
+Start the model next to the API. The first run downloads about 4.6 GB (Ollama and `llama3.2:3b`, 8.4 GB on disk), and answering needs about 4 GB of free memory in Docker:
+
+```bash
+make up-llm
+make seed
+```
+
+Ask across all clients, or add a `client_id` to use only that client's documents:
+
+```bash
+curl -s http://localhost:8000/answers \
+  -H "Content-Type: application/json" \
+  -d '{"question": "How much is the electricity bill, and when is it due?"}'
+```
+
+```json
+{
+  "answered": true,
+  "answer": "The electricity bill for John Doe is CHF 84.20, and it is due by 30 April. [1]",
+  "citations": [
+    {
+      "source": 1,
+      "document_id": "c2463b4c-d0c7-4872-818a-65afa82a9ac1",
+      "client_id": "f044767e-f9a2-4a65-a977-503af5fb9a93",
+      "title": "Utility bill",
+      "similarity": 0.7845
+    }
+  ]
+}
+```
+
+If the documents don't contain the answer, `answered` is `false`. If the model is down or too slow, the response is a 503, and `GET /search` keeps working.
+
+Documents created before this feature have no chunks, so `/answers` can't find them. Add the missing chunks (safe to re-run):
+
+```bash
+make backfill
+```
+
+Use another model, or any server with an OpenAI-compatible API. Document text is sent to that server:
+
+```bash
+LLM_MODEL=llama3.1:8b make up-llm
+LLM_BASE_URL=https://llm.example.com/v1 LLM_MODEL=my-model LLM_API_KEY=... make up
+```
+
+Other settings: `LLM_TIMEOUT_SECONDS` (default 60) and `MAX_SOURCES`, the number of document chunks given to the model (default 5).
+
+Measure answer quality on the labelled questions in [scripts/answer_questions.py](scripts/answer_questions.py), against the sample data. Results: [docs/answer-evaluation.md](docs/answer-evaluation.md).
+
+```bash
+make evaluate
+```
+
 ## API documentation
 
 [Swagger UI](http://localhost:8000/docs): see every endpoint and try requests (with the service running).
