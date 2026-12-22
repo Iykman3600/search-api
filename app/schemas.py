@@ -65,3 +65,22 @@ class DocumentResult(BaseModel):
 
 
 SearchResult = Annotated[ClientResult | DocumentResult, Field(discriminator="type")]
+
+
+class AnswerRequest(InputModel):
+    question: Annotated[NonBlank, Field(max_length=500)]
+    client_id: uuid.UUID | None = None
+
+
+class Citation(BaseModel):
+    source: int = Field(description="The number used in the answer text, e.g. 1 for [1].")
+    document_id: uuid.UUID
+    client_id: uuid.UUID
+    title: str
+    similarity: float = Field(description="Cosine similarity of the cited passage to the question.")
+
+
+class Answer(BaseModel):
+    answered: bool
+    answer: str
+    citations: list[Citation]

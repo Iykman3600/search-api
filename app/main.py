@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from app.database import get_engine, init_db
 from app.dependencies import create_singletons
 from app.observability import configure_logging, register_request_logging
-from app.routers import clients, documents, health, search
+from app.routers import answers, clients, documents, health, search
 
 
 @asynccontextmanager
@@ -24,6 +24,7 @@ def create_app() -> FastAPI:
     app.include_router(clients.router)
     app.include_router(documents.router)
     app.include_router(search.router)
+    app.include_router(answers.router)
     register_request_logging(app)
     return app
 
