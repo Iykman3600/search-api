@@ -12,6 +12,9 @@ class DocumentRepository:
         session.commit()
         return document
 
+    def list_without_chunks(self, session: Session) -> list[Document]:
+        return list(session.scalars(select(Document).where(~Document.chunks.any())))
+
     def search_by_embedding(
         self, session: Session, embedding: list[float], min_similarity: float, limit: int
     ) -> list[tuple[Document, float]]:
