@@ -24,11 +24,32 @@ services:
       DATABASE_URL: postgresql+psycopg://search:search@db:5432/search
       MIN_SIMILARITY:
       MAX_RESULTS:
+      MAX_SOURCES:
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://ollama:11434/v1}
+      LLM_MODEL:
+      LLM_TIMEOUT_SECONDS:
+      LLM_API_KEY:
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
 
+  # Only POST /answers needs it, so it starts with `make up-llm`, not with `make up`.
+  ollama:
+    image: ollama/ollama:0.40.25
+    profiles: ["llm"]
+    environment:
+      # Fits the rules, 5 chunks and the answer. Ollama silently cuts longer prompts.
+      OLLAMA_CONTEXT_LENGTH: 4096
+    volumes:
+      - ollama:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
 volumes:
+  ollama:
   pgdata:

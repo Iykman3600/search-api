@@ -1,4 +1,4 @@
-.PHONY: install add upgrade lock format lint typecheck test test-system check up down seed
+.PHONY: install add upgrade lock format lint typecheck test test-system check up up-llm down seed backfill evaluate
 
 install:
 	uv sync
@@ -46,8 +46,21 @@ check: lint typecheck test
 up:
 	docker compose up --build -d
 
+# Also start a local language model for POST /answers, and download it on the first run
+LLM_MODEL ?= llama3.2:3b
+
+up-llm:
+	docker compose --profile llm up --build -d --wait
+	docker compose exec ollama ollama pull $(LLM_MODEL)
+
 down:
-	docker compose down
+	docker compose --profile llm down
 
 seed:
 	docker compose exec search-api python -m scripts.seed
+
+backfill:
+	docker compose exec search-api python -m scripts.backfill_chunks
+
+evaluate:
+	docker compose exec search-api python -m scripts.evaluate_answers
