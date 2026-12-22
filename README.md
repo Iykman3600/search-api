@@ -1,6 +1,44 @@
 # Search API
 
-A FastAPI service for wealth advisors: create clients and their documents, then search both with `GET /search`. Clients match on name, email or description. Documents match on meaning (pgvector embeddings).
+A FastAPI service for wealth advisors: create clients and their documents, search both with `GET /search`, and ask questions about the documents with `POST /answers`. Clients match on name, email or description. Documents match on meaning (pgvector embeddings). Answers come from a Llama model that reads only the retrieved documents and cites them.
+
+## How it works
+
+```
+Add a document                         Ask a question
+POST /clients/{id}/documents           POST /answers
+        |                                      |
+  summarise it                           embed the question
+  split it into chunks                         |
+  embed the document and chunks          find the closest chunks,
+        |                                for one client if asked
+        v                                      |
+  Postgres + pgvector  <-----------------------+
+  clients, documents,                          |
+  document_chunks                        Llama answers from those
+        ^                                chunks and cites them
+        |                                      |
+  GET /search                            check every citation
+  clients by text,                             |
+  documents by meaning                   answer + sources, or
+                                         "not enough information"
+```
+
+1. **Store.** A new document is saved with a short summary, one embedding for search, and overlapping 200-word chunks with their own embeddings for answers. Everything is saved in one transaction.
+2. **Search.** `GET /search` compares the query with client text and document embeddings. It doesn't use the language model.
+3. **Retrieve.** `POST /answers` embeds the question and takes the 5 closest chunks above the similarity cutoff. With a `client_id`, the SQL query only reads that client's documents.
+4. **Generate.** The chunks go to the Llama model as numbered sources, with instructions to use only those facts and cite them.
+5. **Check.** If nothing was retrieved, the model isn't called. An answer with no citation, or one citing a source that wasn't retrieved, is returned as not answered.
+
+`client_id` is a filter, not a permission check: there is no login yet, so use sample data only. A valid citation shows which document was used, not that every word of the answer is right.
+
+| Code | Job |
+|---|---|
+| `app/routers/` | HTTP endpoints |
+| `app/services/` | Search, documents and answers |
+| `app/repositories/` | Database queries |
+| `app/utils/embeddings.py` | Local embedding model |
+| `app/utils/generation.py` | Client for the language model |
 
 ## Live demo
 
@@ -77,7 +115,7 @@ A phrase finds documents by meaning: `GET /search?q=address proof` returns the p
 
 ## Ask a question
 
-`POST /answers` answers from the stored documents only, using a Llama model running on your machine, and cites the documents it used.
+`POST /answers` answers from the stored documents only, and cites the documents it used. By default the Llama model runs on your machine; it can also be a hosted one.
 
 Start the model next to the API. The first run downloads about 4.6 GB (Ollama and `llama3.2:3b`, 8.4 GB on disk), and answering needs about 4 GB of free memory in Docker:
 
